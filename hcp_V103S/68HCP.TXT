@@ -1,0 +1,155 @@
+        Version Information for 68HCPxyz (version X.YZ)        
+        ===============================================
+
+Battery Charger control processor for Accuray Hand Control Base.
+
+Notes on future updates:
+1) Support Charger Enable from Hub processor
+
+
+Version 1.03  (6/07/2006)
+------------------------
+HCP Accuray HC Base , V1.03 - 6/07/06 (15:44:01 Jun 07 2006)
+APP Cksum: 753F  OK
+
+Changes by SWT.
+
+1)  Reworked I2C Link...
+
+The I2C link has been reworked for a new command format, 
+similar to most other I2C devices.    The sequence now
+supports general read/write of up to 8 "registers".
+
+     Read - new starting addr:
+        S{SlaveAddr+WR}A{addr}A+S{SlaveAddr+RD}A{data0}A{data1}A..{dataN}N+P
+     Write - new starting addr:
+        S{SlaveAddr+WR}A{addr}A{data0}A{data1}A..{dataN}A+P
+     Read - starting from previous addr:
+        S{SlaveAddr+RD}A{data0}A{data1}A..{dataN}N+P
+
+     Where:
+       S = Start
+       A = ACK  {receiving device}
+       A+S = ACK + Restart  (switch from write to read mode)
+       N = NAK
+       P = Stop
+       {addr} = register address to begin read/write (autoinc)
+                Note: {addr} is persistant.   A new read sequence
+                will begin at the addr left from a previous operation
+                (read or write).
+       Up to 8 register locations can be accessed: 0..7.  
+
+
+The format of the registers is now:
+    Addr 0:   SI_CTRL_0   Control Register 0 R/W
+    Addr 1:   SI_CTRL_1   Control Register 1 R/W
+    Addr 2:   SI_STAT_2   Status Register R/O
+    Addr 3:   SI_ISUP_3   Supply Current (x5mA) R/O
+    Addr 4:   SI_CTEMP_4  Core Temperatre (DegC) R/O
+    Addr 5:   {tbd} 
+    Addr 6:   {tbd}
+    Addr 7:   {tbd}
+
+
+
+2)  Added Overtemp Thermistor
+A thermister was added to the primary side core and a bias
+circuit was added such that the processor can now monitor
+the core temperature.
+
+AIN2 (TP29) now an ADC input for the Core Temperature.
+
+A look up table is used to convert from ADC counts to
+Degrees C.
+
+The resulting temperature is monitored in the power state
+logic and if it exceeds a limit, then the charger is 
+disabled until it cools a minimum of time has elasped.
+
+
+3)  Added Charger Power State Logic
+
+A state machine is now included to handle the power control of 
+the charger.    It's job is to monitor the supply current and
+enable or disable the charger appropriately.
+
+These states are used:
+  0: PWR_INIT_ST_0     Init state
+  1: PWR_OFF_ST_1      OFF state
+  2: PWR_LOW_ST_2      Low Power State
+  3: PWR_HIGH_ST_3     High Power State
+  4: PWR_OVRTEMP_ST_4  Overtemp State
+  5: PWR_OVRCUR_ST_5   Over Current State
+
+A technique is used to sense whether or not the device is 
+installed in the cradle.   If not, then the charger is 
+turned off to reduce heating.   It is periodically turned back
+on and the device is sensed.  If detected then it will stay on, 
+otherwise it will turn back off.
+
+Additionally the core temperature is monitored and if it 
+exceeds a limit, the charger is turned off for a minimum of time.
+
+
+
+
+4)  SYSCLK now 24.5Mhz
+Was 3.06Mhz (/8 mode)
+
+
+5)  Board Temperature
+The on-chip temperature sensor has been re-scaled for better
+usage.   Note: the data sheet gain/offset terms don't appear
+to be correct.
+
+
+Version 1.02  2-17-2006
+-----------------------
+By AGA
+1)  Added I2C link to Hub Master
+
+
+
+Version 1.00  (25 Jan 2006)
+=============================
+Version Date: Application for HCBase - 1.01  Jan 24 2006  (17:56:45 Jan 24 2006)
+Boot Cksum:  ????h
+Runs on:     SI8250 uController on HC Base board (DSI# 168-96-063)
+==========New User/Tech Features:  
+    a) Uses cst68hcp.a51 for startup code that executes after HCB_BOOT executes LJMP 0C00h
+       No code changes from C8051F310's application startup required for new processor SI8250.
+
+    b) New LED blink codes:
+        -If both checksums are GOOD:  blink 1x per second (50msec on 950msec off)
+        -If either checksum is BAD:  blink 4x per second (50msec on 200msec off)
+       Note: both blink patterns are different than normal app blinking, to allow
+       easy identification.   Normal app blinks 2x per second (250msec on, 250msec off)
+
+    c) Returns to monitor by jumping to 00B3h
+
+==========Instructions:       
+    a) Assembler Options:   XR GEN DB EP NOMOD51 
+    b) Compiler Options:    DB OE IV(0x0C00)
+    c) Linker Options:      RS(256) PL(68) PW(78) CODE(0x0C00 - 0x79FD)
+    
+
+    
+Identified changes in CSTARTUP assembly code
+required for new processor C8051F310.
+
+diff cst71lpe cst68dsp
+
+91c91
+<                 CSEG    AT      0x0C00
+---
+>                 CSEG    AT      0x1000
+
+copy cst71lpe.a51 cst68rcp.a51
+
+C8051F041: cst68dsp.a51
+C8051F310: cst68rcp.a51  cst71lpe.a51
+SI8250:    cst68hcp.a51
+
+
+
+
